@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Ball Pro 🌀</title>
+
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  font-family:Segoe UI, sans-serif;
+  background:linear-gradient(#020617,#000);
+  color:white;
+  text-align:center;
+}
+
+h1{
+  margin:10px;
+  text-shadow:0 0 20px #38bdf8;
+}
+
+#score{
+  font-size:1.3rem;
+}
+
+canvas{
+  background:linear-gradient(#020617,#000);
+  border:2px solid #38bdf8;
+  box-shadow:0 0 25px #38bdf8;
+  border-radius:12px;
+}
+
+.overlay{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:2rem;
+  text-shadow:0 0 15px #ef4444;
+}
+
+button{
+  margin-top:15px;
+  padding:10px 20px;
+  border:none;
+  border-radius:10px;
+  background:#38bdf8;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>🌀 Gravity Ball PRO</h1>
+<div id="score">Score: 0</div>
+<canvas id="gameCanvas" width="420" height="550"></canvas>
+
+<div id="startScreen" class="overlay">
+  Press SPACE or Click to Start 🚀
+</div>
+
+<div id="gameOver" class="overlay" style="display:none;">
+  💀 Game Over <br>
+  <button onclick="restartGame()">Restart</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let gameStarted = false;
+let gameRunning = false;
+
+let ball = {
+  x: 100,
+  y: 250,
+  radius: 15,
+  velocity: 0
+};
+
+let gravity = 0.35;      // smoother gravity
+let jumpForce = -7;      // balanced jump
+let obstacles = [];
+let score = 0;
+let frame = 0;
+let speed = 2;           // slower speed (playable)
+
+function startGame(){
+  if(!gameStarted){
+    gameStarted = true;
+    gameRunning = true;
+    document.getElementById("startScreen").style.display = "none";
+    gameLoop();
+  }
+}
+
+function spawnObstacle(){
+  const gap = 180; // bigger gap = more playable
+  const topHeight = Math.random()*200 + 50;
+
+  obstacles.push({
+    x: canvas.width,
+    width: 50,
+    top: topHeight,
+    bottom: topHeight + gap
+  });
+}
+
+function update(){
+  if(!gameRunning) return;
+
+  // Physics
+  ball.velocity += gravity;
+  ball.y += ball.velocity;
+
+  // Ground & ceiling
+  if(ball.y + ball.radius > canvas.height || ball.y - ball.radius < 0){
+    endGame();
+  }
+
+  // Obstacles movement
+  obstacles.forEach((obs, i) => {
+    obs.x -= speed;
+
+    // Collision detection
+    if(
+      ball.x + ball.radius > obs.x &&
+      ball.x - ball.radius < obs.x + obs.width &&
+      (ball.y - ball.radius < obs.top ||
+       ball.y + ball.radius > obs.bottom)
+    ){
+      endGame();
+    }
+
+    // Score when passed
+    if(obs.x + obs.width < 0){
+      obstacles.splice(i,1);
+      score++;
+      document.getElementById("score").textContent = "Score: " + score;
+
+      // Gradual difficulty increase
+      if(score % 5 === 0){
+        speed += 0.3;
+      }
+    }
+  });
+
+  // Spawn timing (slower & fair)
+  if(frame % 120 === 0){
+    spawnObstacle();
+  }
+
+  frame++;
+}
+
+function drawBall(){
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+  ctx.fillStyle = "#38bdf8";
+  ctx.shadowColor = "#38bdf8";
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.closePath();
+  ctx.shadowBlur = 0;
+}
+
+function drawObstacles(){
+  ctx.fillStyle = "#ef4444";
+  obstacles.forEach(obs=>{
+    ctx.fillRect(obs.x, 0, obs.width, obs.top);
+    ctx.fillRect(obs.x, obs.bottom, obs.width, canvas.height - obs.bottom);
+  });
+}
+
+function gameLoop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  update();
+  drawBall();
+  drawObstacles();
+
+  if(gameRunning){
+    requestAnimationFrame(gameLoop);
+  }
+}
+
+function jump(){
+  if(gameStarted && gameRunning){
+    ball.velocity = jumpForce;
+  } else {
+    startGame();
+  }
+}
+
+function endGame(){
+  gameRunning = false;
+  document.getElementById("gameOver").style.display = "block";
+}
+
+function restartGame(){
+  ball.y = 250;
+  ball.velocity = 0;
+  obstacles = [];
+  score = 0;
+  frame = 0;
+  speed = 2;
+  gameRunning = true;
+  document.getElementById("score").textContent = "Score: 0";
+  document.getElementById("gameOver").style.display = "none";
+  gameLoop();
+}
+
+// Controls (smooth)
+document.addEventListener("keydown", e=>{
+  if(e.code === "Space") jump();
+});
+canvas.addEventListener("click", jump);
+</script>
+
+</body>
+</html>
